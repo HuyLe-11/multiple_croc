@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Croc Group Hub — Nhóm Chat & Điều phối Truyền File</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-logo">
+          <span>🐊 Croc Group Hub</span>
+          <span class="brand-badge">Localhost Web</span>
+        </div>
+        <span class="pill blue" id="roomBadge" title="Mã nhóm đồng bộ">#nhom-croc-01</span>
+        <span class="pill" id="userBadge" title="Tên hiển thị của máy này">👤 Máy Local</span>
+        <span class="pill amber" id="syncStatusPill">
+          <span class="dot amber" id="syncStatusDot"></span>
+          <span id="syncStatusText">Đang khởi tạo...</span>
+        </span>
+        <span class="pill" id="relayCapPill" title="Giới hạn cứng tối đa 2 Relay cho toàn nhóm">
+          🖧 Relays: <strong id="relayCapCount">0/2</strong> tối đa
+        </span>
+      </div>
+
+      <div class="topbar-actions">
+        <button class="btn sm" id="btnProbeAll" title="Đo độ trễ RTT từ máy bạn tới Relay A & Relay B">
+          🔍 Quan sát / Đo RTT
+        </button>
+        <button class="btn sm" id="btnShareQuickCard" title="Đăng thẻ chia sẻ URL, Key, Mã phòng hiện tại vào nhóm chat">
+          📤 Chia sẻ Kết nối / Key
+        </button>
+        <button class="btn primary sm" id="btnOpenSettings">
+          🔑 Cấu hình Supabase & Hệ thống
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-COLUMN WORKSPACE -->
+    <main class="workspace">
+      <!-- LEFT COLUMN: ONLINE PEERS + STRICT 2-RELAY CLUSTER + SHARED CREDENTIALS -->
+      <section class="column">
+        <div class="col-scroll">
+          <!-- Online Members (Unlimited) -->
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">👥 Thành viên trong nhóm (<span id="onlineCount">1</span>)</div>
+              <span class="subtext">Không giới hạn người</span>
+            </div>
+            <div class="peers-list" id="peersList"></div>
+          </div>
+
+          <!-- Strict 2-Relay Cluster -->
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">🖧 Cụm Relay Nhóm (Tối đa 2)</div>
+              <span class="tag relay" id="relayLimitBanner">0 / 2 Đang bật</span>
+            </div>
+            <div class="subtext" style="margin-bottom: 8px;">
+              Hỗ trợ tự chạy <code>croc relay</code> + <code>cloudflared</code> lấy URL <code>wss://</code> mới hoặc nhập địa chỉ thủ công.
+            </div>
+
+            <!-- Relay Slot A -->
+            <div class="relay-slot" id="slotCardA">
+              <div class="section-header" style="margin-bottom: 4px;">
+                <div class="section-title">Slot 1: Primary Relay A</div>
+                <span class="tag" id="slotBadgeA">Trống</span>
+              </div>
+              <div class="subtext" id="slotOwnerA">Chưa có máy nào đăng ký</div>
+              <div class="relay-url-box" id="slotUrlA">(Chưa có URL Relay A)</div>
+              <div class="subtext hidden" id="slotDirectA"></div>
+              <div class="probe-line">
+                <span>Kết nối từ máy bạn:</span>
+                <strong id="probeResultA" style="color: var(--text-muted);">Chưa đo</strong>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;" id="slotActionsA"></div>
+              <!-- Inline Manual / Local Start Box for Slot A -->
+              <div class="hidden" id="slotEditorA" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+                <div class="field">
+                  <label>URL Public / Địa chỉ Relay A (wss://... hoặc IP:Port)</label>
+                  <input type="text" class="mono" id="editUrlA" placeholder="wss://xxx.trycloudflare.com/ws hoặc 1.2.3.4:9009" />
+                </div>
+                <div class="field">
+                  <label>IP:Port trực tiếp (tùy chọn cho LAN/Direct)</label>
+                  <input type="text" class="mono" id="editDirectA" placeholder="Ví dụ: 192.168.1.10:9009" />
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn primary sm" id="btnSaveManualA">Lưu & Chia sẻ lên Nhóm</button>
+                  <button class="btn sm" id="btnCancelManualA">Đóng</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Relay Slot B -->
+            <div class="relay-slot" id="slotCardB" style="margin-bottom: 4px;">
+              <div class="section-header" style="margin-bottom: 4px;">
+                <div class="section-title">Slot 2: Secondary Relay B</div>
+                <span class="tag" id="slotBadgeB">Trống</span>
+              </div>
+              <div class="subtext" id="slotOwnerB">Chưa có máy nào đăng ký</div>
+              <div class="relay-url-box" id="slotUrlB">(Chưa có URL Relay B)</div>
+              <div class="probe-line">
+                <span>Kết nối từ máy bạn:</span>
+                <strong id="probeResultB" style="color: var(--text-muted);">Chưa đo</strong>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;" id="slotActionsB"></div>
+              <div class="hidden" id="slotEditorB" style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border);">
+                <div class="field">
+                  <label>URL Public / Địa chỉ Relay B (wss://... hoặc IP:Port)</label>
+                  <input type="text" class="mono" id="editUrlB" placeholder="wss://yyy.trycloudflare.com/ws hoặc 1.2.3.5:9019" />
+                </div>
+                <div style="display:flex; gap:6px;">
+                  <button class="btn primary sm" id="btnSaveManualB">Lưu & Chia sẻ lên Nhóm</button>
+                  <button class="btn sm" id="btnCancelManualB">Đóng</button>
+                </div>
+              </div>
+            </div>
+
+            <label class="checkbox-row" style="margin-top: 8px;">
+              <input type="checkbox" id="chkUseCloudflare" checked />
+              <span>Tự động mở <code>cloudflared tunnel</code> lấy URL <code>wss://</code> khi bật Relay trên máy tôi</span>
+            </label>
+          </div>
+
+          <!-- Shared Relay Pass & Room Secret -->
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">🔐 Key / Mật khẩu & Mã phòng chung</div>
+            </div>
+            <div class="field">
+              <label>
+                <span>Relay Password (<code>--pass</code>)</span>
+                <button class="btn sm" id="btnCopyPass" type="button">Copy</button>
+              </label>
+              <input type="text" class="mono" id="sharedRelayPass" placeholder="croc-nhom-secret" />
+            </div>
+            <div class="field">
+              <label>
+                <span>Mã phòng hiện tại (<code>CROC_SECRET</code>)</span>
+                <div style="display:flex; gap:4px;">
+                  <button class="btn sm" id="btnGenSharedCode" type="button">🎲 Tạo mã</button>
+                  <button class="btn sm" id="btnCopyCode" type="button">Copy</button>
+                </div>
+              </label>
+              <input type="text" class="mono" id="sharedRoomCode" placeholder="nhom-ltm-2026" />
+            </div>
+            <button class="btn full" id="btnSyncCredentials">
+              🔄 Đồng bộ Key & Mã phòng cho cả nhóm
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CENTER COLUMN: REALTIME GROUP CHAT + TRANSFER & CONNECTION CARDS -->
+      <section class="column">
+        <div class="chat-header">
+          <div>
+            <div style="font-weight:700; font-size:14px;">💬 Bảng Tin & Nhóm Chat Điều Phối</div>
+            <div class="subtext">Chia sẻ trực tiếp URL public mới, mã phòng, thẻ gửi 1→N & yêu cầu Resume 1→1</div>
+          </div>
+          <div class="subtext" id="hostIpHint"></div>
+        </div>
+
+        <div class="chat-feed" id="chatFeed"></div>
+
+        <form class="chat-composer" id="chatForm">
+          <input
+            type="text"
+            id="chatInput"
+            placeholder="Nhập tin nhắn trao đổi với nhóm, hoặc dán thông tin nhanh... (Enter để gửi)"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn primary">Gửi tin</button>
+        </form>
+      </section>
+
+      <!-- RIGHT COLUMN: TEXT PATH MANAGEMENT + 1-TO-1 / 1-TO-N TRANSFER LAUNCHER -->
+      <section class="column right-col">
+        <div class="mode-tabs">
+          <button type="button" class="tab-btn active" id="tabBtnSend">📤 Quản lý Gửi (1→N / 1→1)</button>
+          <button type="button" class="tab-btn" id="tabBtnReceive">
+            📥 Quản lý Nhận <span id="partialTabBadge" class="hidden" style="color:var(--amber);">●</span>
+          </button>
+        </div>
+
+        <!-- TAB 1: SEND PATHS (TEXT) & SEND LAUNCHER -->
+        <div class="col-scroll" id="paneSend">
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">📄 Địa chỉ File / Thư mục Gửi (Text)</div>
+              <div style="display:flex; gap:5px;">
+                <button class="btn sm" id="btnCheckSendPaths" type="button">Kiểm tra</button>
+                <button class="btn sm" id="btnBookmarkSendPath" type="button">+ Lưu mẫu</button>
+              </div>
+            </div>
+            <div class="subtext" style="margin-bottom:6px;">
+              Nhập đường dẫn tuyệt đối hoặc <code>~/...</code> dưới dạng text (mỗi dòng 1 file hoặc thư mục):
+            </div>
+            <textarea
+              id="sendPathsInput"
+              class="mono"
+              rows="3"
+              placeholder="/Users/ten/Documents/baocao.pdf&#10;/Users/ten/Downloads/dataset.zip"
+            ></textarea>
+
+            <div class="chips-row" id="savedSendChips"></div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+              <span class="subtext" id="sendValidationSummary">Chưa có đường dẫn gửi</span>
+              <strong id="sendTotalSize" style="font-size:12px; color:#93c5fd;">0 B</strong>
+            </div>
+            <div class="path-check-list" id="sendPathsStatusList"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">🚀 Khởi tạo Phiên Gửi & Báo Nhóm</div>
+            </div>
+
+            <div class="grid-2">
+              <div class="field">
+                <label>Chế độ truyền</label>
+                <select id="sendModeSelect">
+                  <option value="fanout">Fan-out 1 → N (Gửi nhóm)</option>
+                  <option value="1to1">1 → 1 (Đơn / Gửi bù Resume)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>
+                  <span>Mã phòng gửi</span>
+                  <span style="cursor:pointer; color:#60a5fa;" id="btnNewSendCode">🎲 Mới</span>
+                </label>
+                <input type="text" class="mono" id="sendRoomCode" placeholder="code-6-ky-tu" />
+              </div>
+            </div>
+
+            <!-- Fan-out 1->N settings -->
+            <div id="fanoutSettingsBox" style="padding:8px; border-radius:6px; background:rgba(15,23,42,0.55); border:1px solid var(--border); margin-bottom:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <strong style="font-size:12px; color:#93c5fd;">Cấu hình 1 → N (Không giới hạn người nhận)</strong>
+                <button type="button" class="btn sm" id="btnMatchOnlineCount">
+                  = Số người khác Online (<span id="otherOnlineCount">1</span>)
+                </button>
+              </div>
+              <div class="grid-2">
+                <div class="field" style="margin-bottom:4px;">
+                  <label>Số người nhận (<code>--receivers</code>)</label>
+                  <input type="number" id="sendReceiversCount" min="2" max="500" value="2" />
+                </div>
+                <div class="field" style="margin-bottom:4px;">
+                  <label>Tối thiểu (<code>--min-receivers</code>)</label>
+                  <input type="number" id="sendMinReceivers" min="1" max="500" value="1" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="field" style="margin-bottom:0;">
+                  <label>Chờ phòng chờ (giây)</label>
+                  <input type="number" id="sendWaitTimeout" min="10" max="3600" value="120" />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label>Kick nếu chậm hơn (KiB/s)</label>
+                  <input type="number" id="sendMinRateKiB" min="0" max="100000" value="256" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Dual-relay & Transport flags -->
+            <label class="checkbox-row">
+              <input type="checkbox" id="chkSendDualRelay" checked />
+              <span>Dùng song song <strong>2 Relay (Dual-Relay)</strong> khi có Relay B</span>
+            </label>
+
+            <div class="grid-2" style="margin-top:4px;">
+              <div class="field">
+                <label>Chính sách chia Chunk</label>
+                <select id="sendChunkPolicy">
+                  <option value="dynamic">dynamic (BDP + Work-Stealing)</option>
+                  <option value="parity">parity (Chẵn / Lẻ)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>Giới hạn upload (tùy chọn)</label>
+                <input type="text" class="mono" id="sendThrottle" placeholder="VD: 5M (để trống = max)" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:8px;">
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkSendNoLocal" checked />
+                <span><code>--no-local</code> (Qua Relay Internet)</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkSendNoCompress" />
+                <span><code>--no-compress</code></span>
+              </label>
+            </div>
+
+            <div class="field">
+              <label>
+                <span>Câu lệnh CLI thực tế sẽ chạy:</span>
+                <button type="button" class="btn sm" id="btnCopySendCmd">Copy CLI</button>
+              </label>
+              <div class="cmd-preview" id="sendCmdPreview">(Đang tạo preview lệnh...)</div>
+            </div>
+
+            <button type="button" class="btn success full" id="btnLaunchSend">
+              🚀 Bắt đầu Gửi & Đăng Thẻ Nhận lên Nhóm Chat
+            </button>
+          </div>
+        </div>
+
+        <!-- TAB 2: RECEIVE DIR (TEXT), PARTIAL RESUME & MANUAL RECEIVE -->
+        <div class="col-scroll hidden" id="paneReceive">
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">📂 Địa chỉ Thư mục Nhận File (Text)</div>
+              <div style="display:flex; gap:5px;">
+                <button class="btn sm" id="btnCheckRecvDir" type="button">Kiểm tra & Lưu</button>
+                <button class="btn sm" id="btnCreateRecvDir" type="button">Tạo thư mục</button>
+                <button class="btn sm" id="btnBookmarkRecvDir" type="button">+ Lưu mẫu</button>
+              </div>
+            </div>
+            <div class="subtext" style="margin-bottom:6px;">
+              Mọi lần bấm <strong>"Nhận ngay"</strong> trên thẻ chat sẽ tự lưu file về đúng địa chỉ text này:
+            </div>
+            <input
+              type="text"
+              id="receiveDirInput"
+              class="mono"
+              placeholder="/Users/ten/Downloads/croc-inbox"
+            />
+            <div class="chips-row" id="savedReceiveChips"></div>
+            <div class="subtext" id="receiveDirStatus" style="margin-top:6px;"></div>
+
+            <!-- Interrupted .partial + .crocmap detection -->
+            <div id="partialFilesContainer"></div>
+          </div>
+
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">📥 Nhận Thủ Công bằng Mã Phòng</div>
+            </div>
+            <div class="field">
+              <label>Mã phòng nhận (<code>CROC_SECRET</code>)</label>
+              <input type="text" class="mono" id="manualRecvCode" placeholder="Nhập mã phòng..." />
+            </div>
+            <div style="display:flex; gap:14px; flex-wrap:wrap;">
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkManualRecvFanout" />
+                <span>Tham gia phiên <code>--fanout</code> (1→N)</span>
+              </label>
+              <label class="checkbox-row">
+                <input type="checkbox" id="chkManualRecvNoLocal" checked />
+                <span><code>--no-local</code></span>
+              </label>
+            </div>
+            <div class="field" style="margin-top:6px;">
+              <label>Giả lập tốc độ nhận tối đa <code>--sim-recv-rate</code> (KiB/s, để 0 = không giới hạn)</label>
+              <input type="number" id="manualSimRecvKiB" min="0" max="100000" value="0" />
+            </div>
+            <div class="field">
+              <label>
+                <span>Câu lệnh CLI nhận thực tế:</span>
+                <button type="button" class="btn sm" id="btnCopyRecvCmd">Copy CLI</button>
+              </label>
+              <div class="cmd-preview" id="recvCmdPreview"></div>
+            </div>
+            <button type="button" class="btn primary full" id="btnLaunchManualRecv">
+              📥 Chạy Nhận về Thư mục của tôi
+            </button>
+          </div>
+
+          <div class="section-card">
+            <div class="section-header">
+              <div class="section-title">🗂️ File trong Thư mục Nhận</div>
+              <button type="button" class="btn sm" id="btnRefreshRecvFiles">Làm mới</button>
+            </div>
+            <div class="path-check-list" id="recentReceivedList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM LIVE CLI CONSOLE -->
+    <footer class="console-drawer" id="consoleDrawer">
+      <div class="console-bar">
+        <div style="display:flex; align-items:center; gap:8px; font-weight:700; font-size:12px;">
+          <span>🖥️ Live CLI Console</span>
+        </div>
+        <div class="proc-tabs" id="procTabs">
+          <span class="subtext">Chưa có tiến trình CLI nào chạy</span>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <button class="btn danger sm hidden" id="btnStopSelectedProc">⏹ Dừng tiến trình</button>
+          <button class="btn sm" id="btnToggleConsole">Thu gọn ▼</button>
+        </div>
+      </div>
+      <div class="console-body" id="consoleBody">
+        <div class="progress-strip">
+          <span class="mono" id="procCmdLine" style="color:#93c5fd; flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+            (Chọn một tiến trình để xem câu lệnh croc CLI và luồng log thời gian thực)
+          </span>
+          <span id="procSpeedBadge" class="mono" style="color:#6ee7b7;"></span>
+          <div class="progress-track" style="max-width: 180px;">
+            <div class="progress-fill" id="procProgressFill"></div>
+          </div>
+          <strong class="mono" id="procPctLabel">0%</strong>
+        </div>
+        <div class="console-logs" id="procLogOutput">Sẵn sàng điều phối lệnh croc & cloudflared trên máy localhost của bạn.</div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- MODAL: SUPABASE & SYSTEM SETTINGS -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal-card">
+      <div class="section-header">
+        <div class="section-title" style="font-size:15px;">🔑 Cấu hình Supabase, Nhóm & Đường dẫn CLI</div>
+        <button class="btn sm" id="btnCloseSettings">✕ Đóng</button>
+      </div>
+
+      <!-- Quick Invite String Import/Export -->
+      <div class="section-card" style="margin-bottom:12px; background:#142038; border-color:#2d4a7c;">
+        <div class="section-title" style="margin-bottom:6px;">⚡ Mã Mời Nhóm Nhanh (1-Click Đồng Bộ cho Đồng Đội)</div>
+        <div class="subtext" style="margin-bottom:6px;">
+          Chỉ cần 1 người điền Supabase URL + Key rồi bấm <strong>Copy Mã Mời</strong> gửi cho cả nhóm dán vào ô dưới đây:
+        </div>
+        <div class="input-row" style="margin-bottom:6px;">
+          <input type="text" class="mono" id="inviteTokenInput" placeholder="Dán mã crochub://v1/... từ đồng đội vào đây" />
+          <button type="button" class="btn primary sm" id="btnApplyInvite">Áp dụng Mã Mời</button>
+        </div>
+        <div class="input-row">
+          <input type="text" class="mono" id="inviteTokenCurrent" readonly placeholder="Mã mời hiện tại sẽ hiện ở đây..." />
+          <button type="button" class="btn sm" id="btnCopyInvite">📋 Copy Mã Mời của Nhóm</button>
+        </div>
+      </div>
+
+      <!-- Supabase Credentials Form -->
+      <div class="section-card" style="margin-bottom:12px;">
+        <div class="section-title" style="margin-bottom:8px;">☁️ Thông tin Kết nối Supabase (Đồng bộ qua Internet)</div>
+        <div class="grid-2">
+          <div class="field">
+            <label>Tên hiển thị của máy bạn</label>
+            <input type="text" id="cfgDisplayName" placeholder="VD: Máy 1 - Huy" />
+          </div>
+          <div class="field">
+            <label>Mã Nhóm Chat (Group Room ID)</label>
+            <input type="text" class="mono" id="cfgGroupRoom" placeholder="VD: nhom-croc-01" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Supabase Project URL</label>
+          <input type="text" class="mono" id="cfgSupabaseUrl" placeholder="https://xxxxxxxxxxxx.supabase.co" />
+        </div>
+
+        <div class="field">
+          <label>
+            <span>Supabase Anon / Publishable Key</span>
+            <span style="cursor:pointer; color:#60a5fa;" id="btnToggleKeyMask">👁 Hiện / Ẩn Key</span>
+          </label>
+          <input type="password" class="mono" id="cfgSupabaseKey" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6... hoặc sb_publishable_..." />
+        </div>
+
+        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn sm" id="btnTestSupabase">🧪 Kiểm tra Kết nối Supabase</button>
+          <span class="subtext" id="supabaseTestResult"></span>
+        </div>
+
+        <details style="margin-top:10px;">
+          <summary style="cursor:pointer; font-size:12px; color:#93c5fd; font-weight:600;">
+            📜 Xem & Copy file SQL tạo bảng lưu lịch sử trên Supabase (Tùy chọn — không bắt buộc)
+          </summary>
+          <div style="margin-top:6px;">
+            <div class="subtext" style="margin-bottom:4px;">
+              Nếu chưa chạy SQL này, Web vẫn chat & đồng bộ trực tiếp qua <strong>Supabase Realtime</strong>. Nếu chạy SQL trong Supabase SQL Editor, nhóm sẽ lưu bền vững cả lịch sử tin nhắn và trạng thái 2 Relay khi tải lại trang.
+            </div>
+            <button type="button" class="btn sm" id="btnCopySchemaSQL" style="margin-bottom:6px;">📋 Copy toàn bộ schema.sql</button>
+            <textarea id="schemaSqlViewer" class="mono" rows="6" readonly></textarea>
+          </div>
+        </details>
+      </div>
+
+      <!-- Local CLI Paths -->
+      <div class="section-card" style="margin-bottom:12px;">
+        <div class="section-title" style="margin-bottom:8px;">⚙️ Đường dẫn Thực thi CLI trên máy Localhost</div>
+        <div class="field">
+          <label>
+            <span>Đường dẫn <code>croc</code> binary</span>
+            <span class="subtext" id="crocBinBadge"></span>
+          </label>
+          <input type="text" class="mono" id="cfgCrocPath" />
+        </div>
+        <div class="field">
+          <label>
+            <span>Đường dẫn <code>cloudflared</code> binary (cần nếu máy này làm Relay qua Tunnel)</span>
+            <span class="subtext" id="cfBinBadge"></span>
+          </label>
+          <input type="text" class="mono" id="cfgCloudflaredPath" />
+        </div>
+        <div class="grid-2">
+          <div class="field" style="margin-bottom:0;">
+            <label>Cổng Local Relay A (TCP | WS)</label>
+            <div class="input-row">
+              <input type="text" class="mono" id="cfgRelayAPorts" placeholder="9009,9010,9011,9012,9013" />
+              <input type="number" class="mono" id="cfgRelayAWSPort" style="width:90px;" placeholder="8080" />
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0;">
+            <label>Cổng Local Relay B (TCP | WS)</label>
+            <div class="input-row">
+              <input type="text" class="mono" id="cfgRelayBPorts" placeholder="9019,9020,9021,9022,9023" />
+              <input type="number" class="mono" id="cfgRelayBWSPort" style="width:90px;" placeholder="8081" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" id="btnCancelSettings">Hủy</button>
+        <button type="button" class="btn primary" id="btnSaveSettings">💾 Lưu Cấu Hình & Kết Nối Lại</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
