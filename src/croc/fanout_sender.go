@@ -680,6 +680,8 @@ lobbyLoop:
 		sentOnRelay1 := make([]atomic.Bool, totalChunks)
 		requeuedToRelay0 := make([]bool, totalChunks)
 
+		c.setBar()
+
 		go func(fPath string, fInfo FileInfo, useDual bool) {
 			if useDual && !secondaryDead.Load() {
 				streamErrCh <- c.streamDualFanoutFileData(senderData, secondaryData, &secondaryDead, sentOnRelay1, contentAEAD, fPath, fInfo, stopStream)
@@ -729,16 +731,19 @@ lobbyLoop:
 			}
 			if countActivePeers() == 0 {
 				close(stopStream)
+				c.finishProgress()
 				c.recordFanoutSummary(peers, peerOrder)
 				return tcp.ErrNoActiveReceivers
 			}
 			if streamDone && allFinishedFile {
+				c.finishProgress()
 				break
 			}
 
 			select {
 			case <-c.stop.ctx.Done():
 				close(stopStream)
+				c.finishProgress()
 				return c.stop.ctx.Err()
 			case sErr := <-streamErrCh:
 				streamDone = true
@@ -754,11 +759,13 @@ lobbyLoop:
 			case ev, ok := <-muxEvents:
 				if !ok {
 					close(stopStream)
+					c.finishProgress()
 					c.recordFanoutSummary(peers, peerOrder)
 					return errors.New("fanout control channel closed mid-transfer")
 				}
 				if err := handleLobbyOrControlEvent(ev); err != nil {
 					close(stopStream)
+					c.finishProgress()
 					return err
 				}
 				if streamDone && secondaryDead.Load() {

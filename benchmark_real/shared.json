@@ -1,0 +1,27 @@
+{
+  "session": "doi-ten-phien-chung",
+  "relay_pass": "doi-mat-khau-relay",
+  "relay_a_url": "wss://applicant-regulation-hugo-disciplinary.trycloudflare.com/ws",
+  "relay_b_url": "wss://flush-establishment-len-choir.trycloudflare.com/ws",
+  "relay_a_direct": "",
+  "relay_b_control_url": "https://propose-feed-referral-knee.trycloudflare.com",
+  "control_token": "doi-token-dieu-khien",
+  "scenarios": [
+    "01",
+    "02",
+    "03",
+    "04",
+    "05",
+    "06"
+  ],
+  "sizes_mib": [
+    100,
+    500,
+    1024
+  ],
+  "reps": 1,
+  "versions": [
+    "old",
+    "new"
+  ]
+}

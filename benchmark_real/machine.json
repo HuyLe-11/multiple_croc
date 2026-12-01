@@ -1,0 +1,8 @@
+{
+  "machine_name": "may1",
+  "croc_old": "/Users/huyle/Documents/dev/LTM/croc/croc/croc",
+  "croc_new": "/Users/huyle/Documents/dev/LTM/croc/croc/croc",
+  "cloudflared": "/opt/homebrew/bin/cloudflared",
+  "relay_version": "new",
+  "work_dir": ""
+}

@@ -410,6 +410,7 @@ func (c *Client) receiveFanout() (err error) {
 		}
 
 		savePartialAndFormatError := func(dataErr error) error {
+			c.finishProgress()
 			_ = partialFile.Sync()
 			_ = partialFile.Close()
 			_ = bm.SaveSidecar(crocmapAbsPath, fileInfo.Hash)
@@ -465,6 +466,8 @@ func (c *Client) receiveFanout() (err error) {
 		}
 
 		isMultiFileBeforeLast := fileIdx < len(c.FilesToTransfer)-1
+
+		c.setBar()
 
 		for {
 			var frame fanoutRecvFrame
@@ -602,6 +605,7 @@ func (c *Client) receiveFanout() (err error) {
 			}
 		}
 
+		c.finishProgress()
 		if err := partialFile.Close(); err != nil {
 			return err
 		}
