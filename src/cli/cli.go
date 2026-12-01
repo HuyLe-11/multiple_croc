@@ -116,6 +116,8 @@ func newApp() *cli.App {
 				&cli.DurationFlag{Name: "wait-timeout", Value: 60 * time.Second, Usage: "how long to wait for all receivers in fan-out lobby"},
 				&cli.IntFlag{Name: "min-rate", Value: int(tcp.DEFAULT_FANOUT_MIN_RATE), Usage: "minimum receiver speed in bytes/sec before relay kicks slow receiver"},
 				&cli.BoolFlag{Name: "strict-min-rate", Usage: "apply minimum speed kick even to the last remaining receiver"},
+				&cli.BoolFlag{Name: "chat", Usage: "start a local web chat lobby and print its URL"},
+				&cli.StringFlag{Name: "chat-bind", Value: "0.0.0.0:0", Usage: "web chat lobby bind address"},
 			}, storedUploadFlags("store-")...),
 			HelpName: "croc send",
 			Action:   send,
@@ -231,7 +233,7 @@ func newApp() *cli.App {
 		&cli.StringFlag{Name: "ip", Value: "", Usage: "set sender ip if known e.g. 10.0.0.1:9009, [::1]:9009"},
 		&cli.StringFlag{Name: "relay", Value: models.DEFAULT_RELAY, Usage: "address of the relay", EnvVars: []string{"CROC_RELAY"}},
 		&cli.StringFlag{Name: "relay6", Value: models.DEFAULT_RELAY6, Usage: "ipv6 address of the relay", EnvVars: []string{"CROC_RELAY6"}},
-		&cli.StringFlag{Name: "out", Value: ".", Usage: "specify an output folder to receive the file"},
+		&cli.StringFlag{Name: "out", Value: ".", Usage: "specify an output folder and skip the interactive folder picker"},
 		&cli.StringFlag{Name: "pass", Value: models.DEFAULT_PASSPHRASE, Usage: "password for the relay", EnvVars: []string{"CROC_PASS"}},
 		&cli.StringFlag{Name: "web-url", Value: "https://getcroc.com", Usage: "web client origin for the receive link and QR code", EnvVars: []string{"CROC_WEB_URL"}},
 		&cli.StringFlag{Name: "socks5", Value: "", Usage: "SOCKS5 proxy address (relay DNS is resolved by the proxy)", EnvVars: []string{"SOCKS5_PROXY"}},
@@ -669,39 +671,39 @@ func send(c *cli.Context) (err error) {
 	}
 
 	crocOptions := croc.Options{
-		SharedSecret:      c.String("code"),
-		IsSender:          true,
-		Debug:             c.Bool("debug"),
-		NoPrompt:          c.Bool("yes"),
-		RelayAddress:      c.String("relay"),
-		RelayAddress6:     c.String("relay6"),
-		Stdout:            c.Bool("stdout"),
-		DisableLocal:      c.Bool("no-local"),
-		OnlyLocal:         c.Bool("local"),
-		IgnoreStdin:       c.Bool("ignore-stdin"),
-		RelayPorts:        ports,
-		Ask:               c.Bool("ask"),
-		NoMultiplexing:    c.Bool("no-multi"),
-		RelayPassword:     determinePass(c),
-		WebOrigin:         c.String("web-url"),
-		SendingText:       c.String("text") != "",
-		NoCompress:        c.Bool("no-compress"),
-		Overwrite:         c.Bool("overwrite"),
-		Rename:            c.Bool("rename"),
-		Curve:             c.String("curve"),
-		HashAlgorithm:     c.String("hash"),
-		ThrottleUpload:    c.String("throttleUpload"),
-		ZipFolder:         c.Bool("zip"),
-		GitIgnore:         c.Bool("git"),
-		ShowQrCode:        c.Bool("qrcode"),
-		MulticastAddress:  c.String("multicast"),
-		Exclude:           excludeStrings,
-		ExcludeFile:       excludeFiles,
-		Quiet:             c.Bool("quiet"),
-		DisableClipboard:  c.Bool("disable-clipboard"),
-		ExtendedClipboard: c.Bool("extended-clipboard"),
-		NoUpdateCheck:     c.Bool("no-update-check"),
-		Transport:         transport,
+		SharedSecret:       c.String("code"),
+		IsSender:           true,
+		Debug:              c.Bool("debug"),
+		NoPrompt:           c.Bool("yes"),
+		RelayAddress:       c.String("relay"),
+		RelayAddress6:      c.String("relay6"),
+		Stdout:             c.Bool("stdout"),
+		DisableLocal:       c.Bool("no-local"),
+		OnlyLocal:          c.Bool("local"),
+		IgnoreStdin:        c.Bool("ignore-stdin"),
+		RelayPorts:         ports,
+		Ask:                c.Bool("ask"),
+		NoMultiplexing:     c.Bool("no-multi"),
+		RelayPassword:      determinePass(c),
+		WebOrigin:          c.String("web-url"),
+		SendingText:        c.String("text") != "",
+		NoCompress:         c.Bool("no-compress"),
+		Overwrite:          c.Bool("overwrite"),
+		Rename:             c.Bool("rename"),
+		Curve:              c.String("curve"),
+		HashAlgorithm:      c.String("hash"),
+		ThrottleUpload:     c.String("throttleUpload"),
+		ZipFolder:          c.Bool("zip"),
+		GitIgnore:          c.Bool("git"),
+		ShowQrCode:         c.Bool("qrcode"),
+		MulticastAddress:   c.String("multicast"),
+		Exclude:            excludeStrings,
+		ExcludeFile:        excludeFiles,
+		Quiet:              c.Bool("quiet"),
+		DisableClipboard:   c.Bool("disable-clipboard"),
+		ExtendedClipboard:  c.Bool("extended-clipboard"),
+		NoUpdateCheck:      c.Bool("no-update-check"),
+		Transport:          transport,
 		DualRelay:          c.Bool("dual-relay") || strings.TrimSpace(c.String("relay2")) != "",
 		SecondaryRelay:     strings.TrimSpace(c.String("relay2")),
 		ChunkPolicy:        c.String("chunk-policy"),
@@ -711,6 +713,8 @@ func send(c *cli.Context) (err error) {
 		FanoutMinRateBps:   int64(c.Int("min-rate")),
 		FanoutStrictRate:   c.Bool("strict-min-rate"),
 		FanoutMode:         c.Int("receivers") > 1 || c.Bool("fanout"),
+		ChatLobby:          c.Bool("chat"),
+		ChatBind:           c.String("chat-bind"),
 	}
 	if crocOptions.RelayAddress != models.DEFAULT_RELAY {
 		crocOptions.RelayAddress6 = ""
@@ -1014,27 +1018,27 @@ func receive(c *cli.Context) (err error) {
 		return receiveStored(c, storedToken)
 	}
 	crocOptions := croc.Options{
-		SharedSecret:      c.String("code"),
-		IsSender:          false,
-		Debug:             c.Bool("debug"),
-		NoPrompt:          c.Bool("yes"),
-		RelayAddress:      c.String("relay"),
-		RelayAddress6:     c.String("relay6"),
-		Stdout:            c.Bool("stdout"),
-		Ask:               c.Bool("ask"),
-		RelayPassword:     determinePass(c),
-		DisableLocal:      c.Bool("no-local"),
-		OnlyLocal:         c.Bool("local"),
-		IP:                c.String("ip"),
-		Overwrite:         c.Bool("overwrite"),
-		Rename:            c.Bool("rename"),
-		Curve:             c.String("curve"),
-		TestFlag:          c.Bool("testing"),
-		MulticastAddress:  c.String("multicast"),
-		Quiet:             c.Bool("quiet"),
-		DisableClipboard:  c.Bool("disable-clipboard"),
-		ExtendedClipboard: c.Bool("extended-clipboard"),
-		NoUpdateCheck:     c.Bool("no-update-check"),
+		SharedSecret:             c.String("code"),
+		IsSender:                 false,
+		Debug:                    c.Bool("debug"),
+		NoPrompt:                 c.Bool("yes"),
+		RelayAddress:             c.String("relay"),
+		RelayAddress6:            c.String("relay6"),
+		Stdout:                   c.Bool("stdout"),
+		Ask:                      c.Bool("ask"),
+		RelayPassword:            determinePass(c),
+		DisableLocal:             c.Bool("no-local"),
+		OnlyLocal:                c.Bool("local"),
+		IP:                       c.String("ip"),
+		Overwrite:                c.Bool("overwrite"),
+		Rename:                   c.Bool("rename"),
+		Curve:                    c.String("curve"),
+		TestFlag:                 c.Bool("testing"),
+		MulticastAddress:         c.String("multicast"),
+		Quiet:                    c.Bool("quiet"),
+		DisableClipboard:         c.Bool("disable-clipboard"),
+		ExtendedClipboard:        c.Bool("extended-clipboard"),
+		NoUpdateCheck:            c.Bool("no-update-check"),
 		Transport:                croc.TransportAuto,
 		FanoutMode:               c.Bool("fanout"),
 		SimulatedReceiverRateBps: int64(c.Int("sim-recv-rate")),
@@ -1150,8 +1154,12 @@ Run croc with no argument and paste the link at the prompt, or use:
 			return fmt.Errorf("could not select public relay: %w", err)
 		}
 	}
-	if c.String("out") != "" {
-		if err = os.Chdir(c.String("out")); err != nil {
+	outputDirectory, err := selectReceiveDirectory(c)
+	if err != nil {
+		return err
+	}
+	if outputDirectory != "" {
+		if err = os.Chdir(outputDirectory); err != nil {
 			return err
 		}
 	}
@@ -1190,6 +1198,20 @@ Run croc with no argument and paste the link at the prompt, or use:
 
 	err = cr.Receive()
 	return
+}
+
+func selectReceiveDirectory(c *cli.Context) (string, error) {
+	if c.IsSet("out") {
+		output := strings.TrimSpace(c.String("out"))
+		if output == "" {
+			output = "."
+		}
+		return output, nil
+	}
+	if c.Bool("yes") || c.Bool("quiet") || c.Bool("stdout") {
+		return ".", nil
+	}
+	return termui.PickDirectory()
 }
 
 func relay(c *cli.Context) (err error) {
